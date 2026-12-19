@@ -24,6 +24,7 @@ class Audio extends Element {
   load(){this.loadCalls++;this.reset();}
   pause(){this.pauseCalls++;if(!this.paused){this.paused=true;queueMicrotask(()=>this.dispatchEvent(new Event('pause')));}}
   play(){
+    if(this.rejectPlays>0){this.rejectPlays--;return Promise.reject(new DOMException('Blocked','NotAllowedError'));}
     if(this.rejectPlay){this.rejectPlay=false;return Promise.reject(new DOMException('Blocked','NotAllowedError'));}
     this.paused=false;queueMicrotask(()=>this.dispatchEvent(new Event('playing')));return Promise.resolve();}
   end(){this.currentTime=this.duration;this.paused=true;this.ended=true;this.dispatchEvent(new Event('pause'));this.dispatchEvent(new Event('ended'));}
@@ -131,15 +132,15 @@ test('auto-advance retries one network error and skips an unreadable track',asyn
   assert.equal(radio.audio.paused,false);
 });
 
-test('a hidden autoplay rejection gets one retry when the page becomes visible',async()=>{
+test('a persistent hidden autoplay rejection retries when the page becomes visible',async()=>{
   const radio=await boot();
   radio.get('play').click();
   await Promise.resolve();
   radio.audio.metadata();
   radio.document.visibilityState='hidden';
-  radio.audio.rejectPlay=true;
+  radio.audio.rejectPlays=2;
   radio.audio.end();
-  await Promise.resolve();
+  await Promise.resolve();await Promise.resolve();
   assert.equal(radio.audio.paused,true);
   radio.document.visibilityState='visible';
   radio.document.dispatchEvent(new Event('visibilitychange'));
@@ -162,4 +163,34 @@ test('repeat uses native looping and an expired sleep timer prevents advance',as
   radio.audio.end();
   assert.equal(radio.audio.paused,true);
   assert.equal(radio.bookmark('verbus').trackId,'v0');
+});
+
+test('both stations continue if a mobile pause fires at the end before ended is set',async()=>{
+  for(const [station,prefix] of [['verbus','v'],['crab','c']]){
+    const radio=await boot();radio.switch(station);radio.get('play').click();await Promise.resolve();
+    radio.document.visibilityState='hidden';
+    radio.audio.metadata();radio.audio.currentTime=radio.audio.duration;radio.audio.paused=true;
+    radio.audio.dispatchEvent(new Event('pause'));
+    radio.audio.dispatchEvent(new Event('ended')); // queued event from previous source
+    assert.equal(radio.bookmark(station).trackId,prefix+'1');
+    assert.equal(radio.audio.paused,false);
+    radio.document.visibilityState='visible';radio.document.dispatchEvent(new Event('visibilitychange'));
+    assert.equal(radio.get('trackTitle').textContent,station==='crab'?'Crab 1':'Verbus 1');
+  }
+});
+test('both stations retry a transient background rejection immediately',async()=>{
+  for(const [station,prefix] of [['verbus','v'],['crab','c']]){
+    const radio=await boot();radio.switch(station);radio.get('play').click();await Promise.resolve();
+    radio.document.visibilityState='hidden';radio.audio.metadata();radio.audio.rejectPlay=true;radio.audio.end();
+    await Promise.resolve();await Promise.resolve();
+    assert.equal(radio.bookmark(station).trackId,prefix+'1');assert.equal(radio.audio.paused,false);
+  }
+});
+test('manual pause cancels autoplay, including at the end',async()=>{
+  for(const [station,prefix] of [['verbus','v'],['crab','c']]){
+    const radio=await boot();radio.switch(station);radio.get('play').click();await Promise.resolve();
+    radio.audio.metadata();radio.audio.currentTime=radio.audio.duration;radio.get('play').click();
+    await Promise.resolve();radio.audio.ended=true;radio.audio.dispatchEvent(new Event('ended'));
+    assert.equal(radio.bookmark(station).trackId,prefix+'0');assert.equal(radio.audio.paused,true);
+  }
 });
