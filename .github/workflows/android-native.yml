@@ -1,0 +1,37 @@
+name: Rock Radio Android (APK)
+on:
+  push:
+    branches: [android-native]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Android SDK
+        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Compile unsigned APK
+        working-directory: android-native
+        run: gradle --no-daemon :assembleRelease
+      - name: Prepare unsigned package and signing utility
+        run: |
+          mkdir -p android-delivery
+          cp android-native/build/outputs/apk/release/*-release-unsigned.apk android-delivery/RockRadio-unsigned.apk
+          cp "$ANDROID_HOME/build-tools/35.0.0/lib/apksigner.jar" android-delivery/apksigner.jar
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging android-delivery/RockRadio-unsigned.apk | head -8
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rock-radio-android-unsigned
+          path: android-delivery/
+          retention-days: 7
+          if-no-files-found: error
