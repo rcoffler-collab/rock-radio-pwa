@@ -19,7 +19,21 @@ jobs:
         with:
           gradle-version: '8.9'
       - name: Android SDK
-        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+        run: |
+          export ANDROID_HOME="${ANDROID_HOME:-$RUNNER_TEMP/android-sdk}"
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          mkdir -p "$ANDROID_HOME/cmdline-tools"
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            curl --fail --location --retry 3 https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o "$RUNNER_TEMP/android-tools.zip"
+            unzip -q "$RUNNER_TEMP/android-tools.zip" -d "$RUNNER_TEMP/android-tools"
+            mv "$RUNNER_TEMP/android-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
+          fi
+          set +o pipefail
+          yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses >/dev/null
+          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" 'platforms;android-35' 'build-tools;35.0.0' 'build-tools;34.0.0'
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
       - name: Compile unsigned APK
         working-directory: android-native
         run: gradle --no-daemon :assembleRelease
@@ -28,7 +42,8 @@ jobs:
           mkdir -p android-delivery
           cp android-native/build/outputs/apk/release/*-release-unsigned.apk android-delivery/RockRadio-unsigned.apk
           cp "$ANDROID_HOME/build-tools/35.0.0/lib/apksigner.jar" android-delivery/apksigner.jar
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging android-delivery/RockRadio-unsigned.apk | head -8
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging android-delivery/RockRadio-unsigned.apk > android-delivery/badging.txt
+          sed -n '1,8p' android-delivery/badging.txt
       - uses: actions/upload-artifact@v4
         with:
           name: rock-radio-android-unsigned
