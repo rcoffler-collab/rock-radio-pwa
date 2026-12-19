@@ -1,0 +1,30 @@
+plugins { id 'com.android.application' version '8.7.3' }
+android {
+    namespace 'br.com.anga.rockradio'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'br.com.anga.rockradio'
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName '1.0.0'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    buildTypes {
+        release { minifyEnabled false }
+    }
+}
+def catalogAssets = tasks.register('prepareCatalogAssets', Sync) {
+    from('../catalogos/catalogs.js')
+    from('../radio-config.json')
+    into(layout.buildDirectory.dir('generated/catalogAssets'))
+}
+android.sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/catalogAssets'))
+tasks.named('preBuild').configure { dependsOn(catalogAssets) }
+dependencies {
+    implementation 'androidx.media3:media3-exoplayer:1.5.1'
+    implementation 'androidx.media3:media3-session:1.5.1'
+}
