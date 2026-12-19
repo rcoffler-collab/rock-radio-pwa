@@ -28,7 +28,6 @@ import android.widget.ListView;
 import android.widget.SeekBar;
 import android.widget.TextView;
 
-import androidx.annotation.NonNull;
 import androidx.media3.common.AudioAttributes;
 import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
@@ -89,7 +88,7 @@ public final class MainActivity extends Activity {
     private Set<String> favorites=new HashSet<>();
     private final Runnable ticker=new Runnable(){public void run(){if(!started)return;updatePlayer();ui.postDelayed(this,500);}};
     private final Player.Listener listener=new Player.Listener(){
-        @Override public void onEvents(@NonNull Player p,@NonNull Player.Events events){
+        @Override public void onEvents(Player p,Player.Events events){
             String current=stationOf(p.getCurrentMediaItem());
             if(current!=null&&!current.equals(station)){station=current;refreshList();}
             updatePlayer();
@@ -140,7 +139,7 @@ public final class MainActivity extends Activity {
                 @Override public void onMediaItemTransition(MediaItem item,int reason){cancelRetry();retries=0;savePlayback(PlaybackService.this,player);}
                 @Override public void onPlayWhenReadyChanged(boolean ready,int reason){if(!ready)cancelRetry();savePlayback(PlaybackService.this,player);}
                 @Override public void onIsPlayingChanged(boolean playing){if(playing)failedTracks=0;savePlayback(PlaybackService.this,player);}
-                @Override public void onPlayerError(@NonNull PlaybackException error){
+                @Override public void onPlayerError(PlaybackException error){
                     savePlayback(PlaybackService.this,player);
                     if(!player.getPlayWhenReady())return;
                     int code=error.errorCode;
@@ -162,7 +161,7 @@ public final class MainActivity extends Activity {
         }
         private boolean stillWanted(String id){return player!=null&&player.getPlayWhenReady()&&player.getCurrentMediaItem()!=null&&id.equals(player.getCurrentMediaItem().mediaId);}
         private void cancelRetry(){if(retry!=null){handler.removeCallbacks(retry);retry=null;}}
-        @Override public MediaSession onGetSession(@NonNull MediaSession.ControllerInfo info){return session;}
+        @Override public MediaSession onGetSession(MediaSession.ControllerInfo info){return session;}
         @Override public void onTaskRemoved(Intent rootIntent){
             // Keep the foreground service alive for playback/buffering.
             if(player==null||!player.getPlayWhenReady()||player.getMediaItemCount()==0||player.getPlaybackState()==Player.STATE_ENDED)stopSelf();
@@ -348,7 +347,7 @@ public final class MainActivity extends Activity {
         List<String> labels=new ArrayList<>();
         for(Track t:visible)labels.add((favorites.contains(t.id())?"♥  ":"")+t.title+"\n"+t.artist);
         list.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_list_item_1,labels){
-            @NonNull @Override public View getView(int position,View convert,ViewGroup parent){
+            @Override public View getView(int position,View convert,ViewGroup parent){
                 TextView text=(TextView)super.getView(position,convert,parent);
                 text.setTextColor(TEXT);text.setTextSize(15);text.setPadding(dp(12),dp(10),dp(12),dp(10));text.setMinHeight(dp(64));
                 MediaItem cur=controller==null?null:controller.getCurrentMediaItem();
